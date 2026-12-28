@@ -93,6 +93,7 @@ class TransformerLM(nn.Module):
         self.norm = RMSNorm(config.dim)
         self.lm_head = nn.Linear(config.dim, config.vocab_size, bias=False)
         self.lm_head.weight = self.token_embedding.weight
+        nn.init.normal_(self.token_embedding.weight, mean=0.0, std=0.02)
 
     def forward(self, input_ids, targets=None, past_kv=None, use_cache=False):
         batch, length = input_ids.shape
