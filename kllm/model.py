@@ -89,6 +89,8 @@ class TransformerLM(nn.Module):
         super().__init__()
         self.config = config
         self.token_embedding = nn.Embedding(config.vocab_size, config.dim)
+        # Keep tied input/output embeddings at a stable scale for early training.
+        nn.init.normal_(self.token_embedding.weight, mean=0.0, std=0.02)
         self.blocks = nn.ModuleList([Block(config) for _ in range(config.layers)])
         self.norm = RMSNorm(config.dim)
         self.lm_head = nn.Linear(config.dim, config.vocab_size, bias=False)
