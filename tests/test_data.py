@@ -19,11 +19,15 @@ def test_too_small_split_has_actionable_error():
         effective_seq_len(list(range(100)), [1, 2], 128)
 
 
-def test_evaluation_batches_are_deterministic_and_include_final_tail():
+def test_evaluation_batches_are_deterministic_and_cover_each_target_once():
     tokens = list(range(12))
     first = list(evaluation_batches(tokens, batch_size=2, seq_len=4, device="cpu"))
     second = list(evaluation_batches(tokens, batch_size=2, seq_len=4, device="cpu"))
     assert len(first) == 2
-    assert sum(y.numel() for _, y in first) == 12
+    assert sum(y.numel() for _, y in first) == len(tokens) - 1
     assert all(torch.equal(a, b) for (a, _), (b, _) in zip(first, second))
-    assert all(torch.equal(x[:, 1:], y[:, :-1]) for x, y in first)
+    assert all(torch.equal(x[:, 1:], y[:, :-1]) for x, y in first[:1])
+    flattened_x = torch.cat([x.reshape(-1) for x, _ in first])
+    flattened_y = torch.cat([y.reshape(-1) for _, y in first])
+    assert torch.equal(flattened_x, torch.tensor(tokens[:-1]))
+    assert torch.equal(flattened_y, torch.tensor(tokens[1:]))
