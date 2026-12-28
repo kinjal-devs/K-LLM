@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from kllm.data import effective_seq_len, evaluation_batches, split_text
+from kllm.data import effective_seq_len, evaluation_batches, split_text, batches
 
 
 def test_context_length_is_reduced_to_fit_validation_split():
@@ -30,6 +30,18 @@ def test_paragraph_split_does_not_break_paragraphs():
 def test_split_fraction_is_validated():
     with pytest.raises(ValueError, match="between 0 and 1"):
         split_text("some text", 1.0)
+
+
+@pytest.mark.parametrize("batch_size,seq_len", [(0, 4), (2, 0), (-1, 4)])
+def test_training_batches_reject_invalid_dimensions(batch_size, seq_len):
+    with pytest.raises(ValueError, match="at least 1"):
+        batches(list(range(20)), batch_size, seq_len, "cpu")
+
+
+@pytest.mark.parametrize("batch_size,seq_len", [(0, 4), (2, 0), (-1, 4)])
+def test_evaluation_batches_reject_invalid_dimensions(batch_size, seq_len):
+    with pytest.raises(ValueError, match="at least 1"):
+        list(evaluation_batches(list(range(20)), batch_size, seq_len, "cpu"))
 
 
 def test_evaluation_batches_are_deterministic_and_cover_each_target_once():
