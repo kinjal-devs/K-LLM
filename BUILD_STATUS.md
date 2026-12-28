@@ -17,11 +17,13 @@
 - [x] Input validation for batch size, context length, and training configuration
 - [x] Early rejection of non-finite training loss
 - [x] Checkpoint save/load round-trip regression test
-- [x] Regression tests for the above data-pipeline behavior
+- [x] Regression tests for data-pipeline behavior
+- [x] Validation of sampling parameters and generation inputs
+- [x] Regression tests for inference input validation
 
 ## Verification status
 
-The new data-pipeline behavior has been checked with focused local reproductions, including exhaustive target-coverage checks over multiple sequence and context lengths. This is not the same as running the repository's complete pytest suite.
+Focused local reproductions have checked selected model, data-pipeline, and inference behaviors. These checks are not the same as running the repository's complete pytest suite.
 
 - [ ] Full pytest suite on the current branch
 - [ ] Complete CLI training run on `data/learning_corpus.txt`
