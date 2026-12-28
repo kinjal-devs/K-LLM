@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K-LLM tiny chat</title>
+<style>
+body{font:16px system-ui;max-width:760px;margin:48px auto;padding:0 18px;background:#10131a;color:#edf1f7}
+h1{font-size:26px}p{color:#aab5c4}#chat{min-height:280px;border:1px solid #30394a;border-radius:14px;padding:16px;margin:18px 0;white-space:pre-wrap}
+form{display:flex;gap:8px}input{flex:1;min-width:0;padding:13px;border-radius:9px;border:1px solid #3a4659;background:#1b2230;color:white}
+button{padding:12px 18px;border:0;border-radius:9px;background:#c6e2ff;color:#152235;font-weight:700;cursor:pointer}
+.small{font-size:13px}
+</style></head>
+<body><h1>K-LLM · Tiny model chat</h1>
+<p>This demo runs a small model checkpoint on the same computer as this server. Early outputs may be incoherent.</p>
+<div id="chat" aria-live="polite">Train a checkpoint, then send a message.</div>
+<form id="form"><input id="prompt" placeholder="Say something…" autocomplete="off"><button>Send</button></form>
+<p class="small">Educational prototype · local-only by default</p>
+<script>
+const form=document.querySelector("#form"), input=document.querySelector("#prompt"), chat=document.querySelector("#chat");
+form.addEventListener("submit",async e=>{e.preventDefault();const prompt=input.value.trim();if(!prompt)return;
+chat.textContent+="\n\nYou: "+prompt+"\nK-LLM: thinking…";input.value="";
+try{const r=await fetch("/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt})});
+const data=await r.json();chat.textContent+="\n"+data.answer;}catch(err){chat.textContent+="\nCould not reach the local model."}});
+</script></body></html>
