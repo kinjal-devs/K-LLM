@@ -23,6 +23,17 @@ To open the local browser chat after training:
 
 Then visit http://127.0.0.1:8000 on the same computer.
 
+## Train on the included educational corpus
+
+For a longer, CPU-only experiment on the included language-model learning corpus, use this smaller configuration:
+
+```powershell
+.venv\Scripts\python.exe -m kllm.train --text data/learning_corpus.txt --out checkpoints/learning-corpus-run --steps 1000 --batch-size 4 --seq-len 64 --vocab-size 384 --dim 32 --layers 1 --heads 4 --lr 3e-4 --log-every 50 --cpu
+.venv\Scripts\python.exe -m kllm.sample --model checkpoints/learning-corpus-run --prompt "A language model is" --tokens 60
+```
+
+This is a reproducible learning experiment, not a recipe for a capable assistant. The included corpus is small and focused on explaining language models; expect limited, repetitive or incoherent generation.
+
 ## Pipeline
 
 1. `kllm/tokenizer.py` — byte-level BPE tokenizer.
