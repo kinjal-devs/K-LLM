@@ -1,0 +1,13 @@
+[project]
+name = "k-llm"
+version = "0.1.0"
+description = "An independent tiny language model educational implementation"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.2"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+export = ["safetensors>=0.4"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
