@@ -1,6 +1,7 @@
 import pytest
+import torch
 
-from kllm.data import effective_seq_len
+from kllm.data import effective_seq_len, evaluation_batches
 
 
 def test_context_length_is_reduced_to_fit_validation_split():
@@ -16,3 +17,13 @@ def test_context_length_is_not_increased():
 def test_too_small_split_has_actionable_error():
     with pytest.raises(ValueError, match="at least 3 tokens"):
         effective_seq_len(list(range(100)), [1, 2], 128)
+
+
+def test_evaluation_batches_are_deterministic_and_include_final_tail():
+    tokens = list(range(12))
+    first = list(evaluation_batches(tokens, batch_size=2, seq_len=4, device="cpu"))
+    second = list(evaluation_batches(tokens, batch_size=2, seq_len=4, device="cpu"))
+    assert len(first) == 2
+    assert sum(y.numel() for _, y in first) == 12
+    assert all(torch.equal(a, b) for (a, _), (b, _) in zip(first, second))
+    assert all(torch.equal(x[:, 1:], y[:, :-1]) for x, y in first)
