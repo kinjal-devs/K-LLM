@@ -1,10 +1,23 @@
 from pathlib import Path
+import re
 import torch
 
 def read_text(path):
     return Path(path).read_text(encoding="utf-8")
 
 def split_text(text, fraction=0.9):
+    """Split on paragraph boundaries when possible; fall back for single-block text."""
+    if not 0.0 < fraction < 1.0:
+        raise ValueError("fraction must be between 0 and 1.")
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", text.strip()) if part.strip()]
+    if len(paragraphs) >= 2:
+        total_length = len("\n\n".join(paragraphs))
+        target = total_length * fraction
+        best_index = min(
+            range(1, len(paragraphs)),
+            key=lambda index: abs(len("\n\n".join(paragraphs[:index])) - target),
+        )
+        return "\n\n".join(paragraphs[:best_index]), "\n\n".join(paragraphs[best_index:])
     cut = max(1, int(len(text) * fraction))
     return text[:cut], text[cut:] or text[-max(1, len(text)//10):]
 
@@ -34,17 +47,14 @@ def evaluation_batches(tokens, batch_size, seq_len, device):
     data = torch.tensor(tokens, dtype=torch.long)
     if len(data) < 2:
         raise ValueError("Not enough tokens; add more text for evaluation.")
-
     target_count = len(data) - 1
     full_window_count = target_count // seq_len
     starts = list(range(0, full_window_count * seq_len, seq_len))
-
     for offset in range(0, len(starts), batch_size):
         group = starts[offset:offset + batch_size]
         x = torch.stack([data[s:s+seq_len] for s in group]).to(device)
         y = torch.stack([data[s+1:s+seq_len+1] for s in group]).to(device)
         yield x, y
-
     remainder_start = full_window_count * seq_len
     if remainder_start < target_count:
         x = data[remainder_start:target_count].unsqueeze(0).to(device)
