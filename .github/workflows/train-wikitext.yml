@@ -1,0 +1,91 @@
+name: Train K-LLM from scratch
+
+on:
+  push:
+    branches: [feat/fast-training-improvements]
+    paths:
+      - ".github/workflows/train-wikitext.yml"
+      - "kllm/**"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out training branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install K-LLM
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Download and prepare WikiText-2
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 \
+            https://s3.amazonaws.com/research.metamind.io/wikitext/wikitext-2-raw-v1.zip \
+            -o /tmp/wikitext-2.zip
+          unzip -q /tmp/wikitext-2.zip -d /tmp
+          python - <<'PY'
+          from pathlib import Path
+          source = Path("/tmp/wikitext-2-raw/wiki.train.raw")
+          text = source.read_text(encoding="utf-8")
+          # A bounded, reproducible subset keeps CPU training practical.
+          text = text[:500_000]
+          if len(text.strip()) < 100_000:
+              raise SystemExit(f"Dataset unexpectedly small: {len(text)} characters")
+          out = Path("/tmp/kllm-wikitext-train.txt")
+          out.write_text(text, encoding="utf-8")
+          print(f"Prepared {len(text):,} characters from WikiText-2 train split")
+          PY
+      - name: Train from random initialization
+        run: |
+          python -m kllm.train \
+            --text /tmp/kllm-wikitext-train.txt \
+            --out artifacts/kllm-wikitext2-v1 \
+            --steps 1500 \
+            --batch-size 8 \
+            --seq-len 128 \
+            --vocab-size 384 \
+            --dim 128 \
+            --layers 2 \
+            --heads 4 \
+            --lr 0.0003 \
+            --log-every 100 \
+            --seed 42 \
+            --cpu
+      - name: Generate a sample from the trained checkpoint
+        run: |
+          python -m kllm.sample \
+            --model artifacts/kllm-wikitext2-v1 \
+            --prompt "The history of science" \
+            --tokens 80
+      - name: Record dataset provenance
+        run: |
+          cat > artifacts/DATASET_PROVENANCE.txt <<'EOF'
+          Dataset: WikiText-2 raw-v1
+          Source: Salesforce WikiText dataset
+          Source URL: https://huggingface.co/datasets/Salesforce/wikitext
+          Original download: https://s3.amazonaws.com/research.metamind.io/wikitext/wikitext-2-raw-v1.zip
+          License stated by dataset card: CC BY-SA 4.0 and GFDL
+          Training use: first 500,000 characters of the official training split
+          Model: initialized from random weights; no pretrained weights or external LLM used
+          Architecture: K-LLM decoder-only Transformer, dim=128, layers=2, heads=4
+          Training: 1,500 optimizer steps, CPU, seed 42
+          Note: this is a small base language-model experiment, not a chat assistant.
+          EOF
+      - name: Upload trained checkpoint and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: kllm-wikitext2-v1
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
