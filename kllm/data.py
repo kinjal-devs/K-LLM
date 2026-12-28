@@ -19,7 +19,6 @@ def effective_seq_len(train_tokens, val_tokens, requested_seq_len):
         )
     return min(requested_seq_len, len(train_tokens) - 2, len(val_tokens) - 2)
 
-
 def batches(tokens, batch_size, seq_len, device):
     data = torch.tensor(tokens, dtype=torch.long)
     if len(data) < seq_len + 2:
@@ -29,3 +28,15 @@ def batches(tokens, batch_size, seq_len, device):
     x = torch.stack([data[s:s+seq_len] for s in starts]).to(device)
     y = torch.stack([data[s+1:s+seq_len+1] for s in starts]).to(device)
     return x, y
+
+def evaluation_batches(tokens, batch_size, seq_len, device):
+    """Yield deterministic, non-overlapping next-token windows for evaluation."""
+    data = torch.tensor(tokens, dtype=torch.long)
+    if len(data) < seq_len + 2:
+        raise ValueError("Not enough tokens; add more text or lower --seq-len.")
+    starts = list(range(0, len(data) - seq_len - 1, seq_len))
+    for offset in range(0, len(starts), batch_size):
+        group = starts[offset:offset + batch_size]
+        x = torch.stack([data[s:s+seq_len] for s in group]).to(device)
+        y = torch.stack([data[s+1:s+seq_len+1] for s in group]).to(device)
+        yield x, y
