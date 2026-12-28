@@ -8,6 +8,18 @@ def split_text(text, fraction=0.9):
     cut = max(1, int(len(text) * fraction))
     return text[:cut], text[cut:] or text[-max(1, len(text)//10):]
 
+def effective_seq_len(train_tokens, val_tokens, requested_seq_len):
+    """Choose a context that both training and validation splits can support."""
+    if requested_seq_len < 1:
+        raise ValueError("seq_len must be at least 1.")
+    if len(train_tokens) < 3 or len(val_tokens) < 3:
+        raise ValueError(
+            "Training and validation splits each need at least 3 tokens. "
+            "Provide a larger text corpus or adjust the train/validation split."
+        )
+    return min(requested_seq_len, len(train_tokens) - 2, len(val_tokens) - 2)
+
+
 def batches(tokens, batch_size, seq_len, device):
     data = torch.tensor(tokens, dtype=torch.long)
     if len(data) < seq_len + 2:
