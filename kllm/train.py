@@ -3,7 +3,7 @@ import torch
 from .config import ModelConfig
 from .tokenizer import BPETokenizer
 from .model import TransformerLM
-from .data import read_text, split_text, batches, effective_seq_len
+from .data import read_text, split_text, batches, evaluation_batches, effective_seq_len
 from .checkpoint import save_checkpoint
 
 
@@ -13,6 +13,20 @@ def encode_splits(tokenizer, train_text, val_text):
         tokenizer.encode(train_text, add_bos=True, add_eos=True),
         tokenizer.encode(val_text, add_bos=True, add_eos=True),
     )
+
+
+@torch.no_grad()
+def evaluate(model, tokens, seq_len, device, batch_size=16):
+    """Compute a deterministic token-weighted loss over validation windows."""
+    model.eval()
+    total_loss = 0.0
+    total_tokens = 0
+    for x, y in evaluation_batches(tokens, batch_size, seq_len, device):
+        _, loss, _ = model(x, y)
+        count = y.numel()
+        total_loss += loss.item() * count
+        total_tokens += count
+    return total_loss / total_tokens
 
 
 def train(args):
@@ -37,11 +51,8 @@ def train(args):
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
         if step == 1 or step % args.log_every == 0 or step == args.steps:
-            model.eval()
-            with torch.no_grad():
-                vx, vy = batches(val_ids, 1, seq_len, device)
-                _, val_loss, _ = model(vx, vy)
-            print(f"step {step:4d} | train loss {loss.item():.3f} | val loss {val_loss.item():.3f}")
+            val_loss = evaluate(model, val_ids, seq_len, device)
+            print(f"step {step:4d} | train loss {loss.item():.3f} | val loss {val_loss:.3f}")
     save_checkpoint(model, tokenizer, args.out, args.steps)
     print(f"Saved random-init trained model to {args.out}")
 
