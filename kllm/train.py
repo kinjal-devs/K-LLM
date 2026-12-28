@@ -6,13 +6,22 @@ from .model import TransformerLM
 from .data import read_text, split_text, batches, effective_seq_len
 from .checkpoint import save_checkpoint
 
+
+def encode_splits(tokenizer, train_text, val_text):
+    """Include the same boundary tokens used by inference in both splits."""
+    return (
+        tokenizer.encode(train_text, add_bos=True, add_eos=True),
+        tokenizer.encode(val_text, add_bos=True, add_eos=True),
+    )
+
+
 def train(args):
     torch.manual_seed(args.seed)
     device = "cuda" if torch.cuda.is_available() and not args.cpu else "cpu"
     text = read_text(args.text)
     train_text, val_text = split_text(text)
     tokenizer = BPETokenizer.train(train_text, args.vocab_size)
-    train_ids, val_ids = tokenizer.encode(train_text), tokenizer.encode(val_text)
+    train_ids, val_ids = encode_splits(tokenizer, train_text, val_text)
     seq_len = effective_seq_len(train_ids, val_ids, args.seq_len)
     if seq_len != args.seq_len:
         print(f"Reducing context length from {args.seq_len} to {seq_len}: validation split is small.")
