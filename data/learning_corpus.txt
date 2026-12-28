@@ -1,0 +1,140 @@
+K-LLM LEARNING CORPUS
+=====================
+
+What a language model learns
+----------------------------
+
+A language model is a program that assigns probabilities to sequences of tokens. A token may represent a character, a piece of a word, a whole short word, or another unit chosen by a tokenizer. Given the tokens already seen, the model estimates which token is likely to come next.
+
+For example, after the words "The sky is", a language model may assign a high probability to "blue". It does not look up a fixed answer in a table. It uses numerical patterns learned during training. The same context can support several possible next tokens, so a model represents uncertainty with a probability distribution.
+
+A next-token model is trained by showing it text with the final token shifted by one position. If the input is "birds can fly", the training targets are "can fly [next token]". At each position, the model predicts the token that follows the input token at that position. The training objective rewards probability assigned to the correct next token.
+
+A model that predicts the next token well has learned statistical structure in its training text. This can include spelling patterns, common phrases, grammar, facts that occur in the data, and relationships between concepts. The model does not automatically know whether a statement is true. It learns patterns from examples, and its outputs can still be incorrect.
+
+Tokens and tokenization
+-----------------------
+
+A tokenizer converts text into token IDs. A neural network works with numbers, so text must be represented as a sequence of integers before it enters the model. The tokenizer also converts generated token IDs back into readable text.
+
+A character tokenizer assigns an ID to each character. A word tokenizer assigns IDs to words, but it needs a strategy for words that were not present when its vocabulary was created. A subword tokenizer breaks text into reusable pieces. A byte-level tokenizer starts from bytes, which gives it a way to represent any valid text, including many scripts and symbols.
+
+Byte pair encoding, often shortened to BPE, begins with a sequence of individual symbols and repeatedly merges frequent adjacent pairs. If the pair "t" and "h" appears often, the tokenizer may learn a token for "th". Later merges can combine larger pieces. The resulting vocabulary contains both basic symbols and learned combinations.
+
+The tokenizer and model must agree on token IDs. If a model was trained with one tokenizer, replacing that tokenizer with another changes the meaning of every input ID. The model weights cannot interpret the new mapping correctly without additional training.
+
+Special tokens mark useful boundaries or instructions. A beginning-of-sequence token can indicate that a new example starts. An end-of-sequence token can indicate that the example is complete. A padding token can fill unused positions in a batch. These tokens are not ordinary words; the training and inference code must handle them consistently.
+
+Embeddings: from IDs to vectors
+-------------------------------
+
+A token ID is an integer label, not a measurement. The difference between token 17 and token 18 has no natural meaning. An embedding table maps each token ID to a vector of learned numbers. The vector is a point in a high-dimensional space.
+
+During training, gradient updates change embedding vectors so that the model can use them to predict tokens. Tokens that appear in similar contexts may develop related representations, although the geometry is learned from the data and is not a simple dictionary of meanings.
+
+The embedding dimension controls how many numbers represent each token. A larger dimension gives the model more representational capacity, but it also increases the number of parameters and the amount of computation. A small model has to represent many patterns with fewer numbers.
+
+Some language models share the token embedding table with the final output projection. In that design, the same learned vectors help represent input tokens and score possible output tokens. Weight sharing can reduce parameter count.
+
+The Transformer architecture
+----------------------------
+
+A Transformer is a neural network architecture that processes a sequence using attention and feed-forward layers. In a decoder-only language model, each position is allowed to use information from earlier positions, but not from future positions. This restriction is called causal attention.
+
+A Transformer block usually contains an attention sublayer and a feed-forward sublayer. Normalization and residual connections help information and gradients move through the network. A model stacks multiple blocks so that later layers can build on representations produced by earlier layers.
+
+Self-attention lets a token representation combine information from other allowed positions. Each position produces a query, a key, and a value. The query is compared with keys to calculate attention scores. The scores are normalized into weights, and those weights determine how much of each value contributes to the output.
+
+A simple way to think about attention is to imagine reading a sentence and deciding which earlier words matter for understanding the current word. The model performs a learned numerical version of this process. It does not use a human-written grammar rule for every relationship.
+
+Causal masking prevents a position from looking at tokens to its right during next-token training. Without this mask, the model could see the answer it is supposed to predict. That would make the training task invalid because the model would have access to future information.
+
+Multi-head attention runs several attention operations in parallel. Each head can learn different patterns of relationships. The outputs of the heads are combined and projected back into the model dimension. More heads can increase capacity, but the dimension must be divisible by the number of heads in this implementation.
+
+Rotary positional embeddings
+-----------------------------
+
+Attention needs information about token order. Without position information, the same tokens in a different order could be difficult to distinguish. Positional methods provide the model with information about where tokens occur in a sequence.
+
+Rotary positional embeddings, often called RoPE, rotate parts of query and key vectors according to their positions. The rotations make attention scores depend on relative position information. This is one way to give a Transformer a sense of sequence order without adding a learned position vector to every token embedding.
+
+A context length is the maximum number of tokens the model can process at one time in its configured form. A larger context allows more preceding text to be considered, but it increases memory and computation requirements. A context setting does not itself teach the model more language. The model must be trained on useful sequences that exercise that context.
+
+Training a model
+----------------
+
+Training starts with model parameters, often initialized to small random values. At first, the model's predictions are mostly unhelpful. It receives a batch of input sequences and their next-token targets, computes predictions, and measures the difference between predictions and targets.
+
+Cross-entropy loss is a common objective for next-token prediction. It is low when the model assigns high probability to the correct target tokens. It is high when the model assigns low probability to the correct targets. Loss is a useful measurement, but it is not the same as a direct measure of helpfulness or factual accuracy.
+
+Backpropagation calculates how each parameter contributed to the loss. An optimizer uses those gradients to update the parameters. AdamW is a commonly used optimizer that adapts update sizes using estimates of gradient statistics and applies weight decay separately from the adaptive gradient update.
+
+A training step usually means one parameter update using one batch. More steps give the model more opportunities to learn from the dataset, but extra steps do not guarantee better generalization. If the model repeatedly sees a small dataset, it may memorize its wording instead of learning patterns that transfer to new examples.
+
+A training dataset should contain enough varied, relevant examples for the task. A few sentences can demonstrate that the training loop runs, but they cannot teach broad language ability. A small corpus is useful for software tests and educational experiments, not for building a capable general assistant.
+
+Training loss measures performance on batches used for updates. Validation loss measures performance on held-out text that is not used for those updates. If training loss decreases while validation loss stops improving or rises, the model may be overfitting. A single validation number is noisy, so it is useful to evaluate repeatedly and on enough held-out data.
+
+The train and validation portions should be separated before training. If nearly identical examples appear in both portions, validation can give an overly optimistic picture. For a simple text file, a character-based split is easy to implement, but it can divide a sentence or paragraph. Larger projects can use document-level or topic-aware splits.
+
+Learning rate controls the scale of optimizer updates. If it is too large, training can become unstable. If it is too small, progress may be slow. Batch size controls how many sequences contribute to one update. These settings interact with model size, dataset size, and hardware.
+
+Gradient clipping limits the norm of gradients before an optimizer update. It can reduce the effect of unusually large gradients. It does not fix every training problem, and it cannot compensate for a poor dataset or an incorrect model implementation.
+
+Initialization matters because the starting scale of parameters affects the values passed through the network and the gradients calculated during training. If embeddings start at an unsuitable scale, optimization may be unnecessarily difficult. A sensible initialization is one part of a stable training setup, not a substitute for data or testing.
+
+Inference and text generation
+------------------------------
+
+Inference is the process of using a trained model to make predictions without updating its parameters. To generate text, the model receives a prompt, predicts a probability distribution for the next token, selects one token, appends it to the context, and repeats.
+
+Greedy decoding chooses the token with the highest probability at each step. It is deterministic for a fixed model and prompt, but it can produce repetitive text. Sampling chooses a token randomly according to the predicted probabilities. Sampling can produce more varied outputs, but it can also produce less predictable ones.
+
+Temperature changes the sharpness of a probability distribution before sampling. A lower temperature makes high-probability tokens more dominant. A higher temperature spreads probability more broadly. Temperature does not add knowledge to the model; it changes how predictions are selected.
+
+Top-k sampling restricts choices to the k most likely tokens. Top-p sampling keeps a group of likely tokens whose cumulative probability reaches a chosen threshold. These methods limit the candidate set, but they cannot make a weak model understand a prompt it has not learned to handle.
+
+A key-value cache stores attention keys and values from earlier generated tokens. When a model generates one token at a time, it can reuse cached information instead of recomputing every earlier position. This can make generation faster. The cache must be updated and bounded correctly so that it agrees with the model's context limit.
+
+A prompt is not a guarantee that the model will follow an instruction. A small model trained only on explanatory paragraphs may continue those paragraphs rather than answer questions. Instruction following generally requires suitable examples and enough model capacity.
+
+How to evaluate K-LLM
+---------------------
+
+A successful training run is not proof that a model is useful. Software correctness and language quality are different questions. Software tests can check tensor shapes, finite loss values, gradient updates, checkpoint saving, checkpoint loading, and agreement between cached and uncached inference.
+
+A learning test can check whether loss decreases on a small repeated dataset. This shows that the model can fit a pattern. It does not show that the model has learned general language. A memorization test is a narrow diagnostic, not a benchmark.
+
+Language evaluation should use examples that were not included in training. The questions should cover the intended skills, and answers should be reviewed for correctness, relevance, and clarity. Results should be reported with the dataset description and model configuration so that another person can understand what was tested.
+
+A useful experiment changes one major factor at a time. For example, compare two initializations while keeping the dataset, model size, random seed, and optimizer settings fixed. Record the configuration and results. This makes it easier to understand which change caused a difference.
+
+A checkpoint is a saved snapshot of model parameters and the configuration needed to rebuild the model. A reproducible checkpoint should be associated with its tokenizer and training settings. Loading weights with a different vocabulary mapping or model shape can fail or produce meaningless outputs.
+
+Common limitations of a tiny language model
+--------------------------------------------
+
+A small model has limited parameters and limited training data. It may learn common local patterns but struggle with long-range relationships, multi-step reasoning, unfamiliar topics, and precise facts. Its outputs can be grammatical in places while still being wrong.
+
+A falling loss does not mean that the model has become conscious or understands text in the human sense. It means that the model has become better at the measured prediction task on the data being evaluated. Claims about capability should be based on tests, not on the fact that training completed.
+
+A tokenizer with a small vocabulary may split words into many pieces. A tokenizer trained on a narrow dataset may learn merges that are not useful for other domains or languages. A model trained mostly on one subject may not transfer well to unrelated subjects.
+
+A model can repeat phrases from its training set, especially when the dataset is very small. Repetition is a sign to inspect data diversity, training duration, decoding settings, and model capacity. Increasing the number of training steps alone may make memorization stronger.
+
+A tiny educational model is valuable because its parts can be inspected and tested. It can demonstrate tokenization, embeddings, attention, loss, optimization, checkpoints, and generation on modest hardware. The goal of an educational project is to make these mechanisms understandable and verifiable.
+
+A careful development sequence is to test the tokenizer, test the model forward pass, verify gradients, run a tiny overfit experiment, validate on held-out text, save and reload a checkpoint, and compare cached with uncached generation. Only after these checks should the project attempt a larger corpus and longer training run.
+
+K-LLM project principles
+------------------------
+
+K-LLM is an independent educational language-model project. It is built from randomly initialized parameters rather than starting with the weights of an existing pretrained language model. Its architecture may use established ideas such as token embeddings, causal self-attention, rotary positional information, normalization, feed-forward layers, and next-token prediction.
+
+Using a known architecture does not make the resulting weights pretrained. The architecture describes how the network is arranged. Training data and optimization determine the values learned by the network. A project can implement a familiar Transformer design while still training its own model parameters from random initialization.
+
+The project should distinguish between code that runs, a model that has fitted a dataset, and a model that performs useful tasks. These are three different milestones. Passing unit tests supports the first milestone. Lower loss supports the second. Independent evaluation is needed for the third.
+
+The project should prefer transparent experiments, reproducible settings, and honest reporting. Every dataset should have a known source and a clear purpose. Every model claim should be supported by an evaluation. A failed experiment is still useful when its configuration and result are recorded accurately.
+
+The best next improvement is not always a larger model. Better data, correct boundaries, stable optimization, clear evaluation, and reliable checkpoint handling often matter more than adding parameters. K-LLM should grow through small changes that can each be tested and explained.
