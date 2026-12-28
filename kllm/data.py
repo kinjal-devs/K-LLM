@@ -30,11 +30,14 @@ def batches(tokens, batch_size, seq_len, device):
     return x, y
 
 def evaluation_batches(tokens, batch_size, seq_len, device):
-    """Yield deterministic, non-overlapping next-token windows for evaluation."""
+    """Yield deterministic windows, including the final validation tail."""
     data = torch.tensor(tokens, dtype=torch.long)
     if len(data) < seq_len + 2:
         raise ValueError("Not enough tokens; add more text or lower --seq-len.")
-    starts = list(range(0, len(data) - seq_len - 1, seq_len))
+    max_start = len(data) - seq_len - 1
+    starts = list(range(0, max_start + 1, seq_len))
+    if starts[-1] != max_start:
+        starts.append(max_start)
     for offset in range(0, len(starts), batch_size):
         group = starts[offset:offset + batch_size]
         x = torch.stack([data[s:s+seq_len] for s in group]).to(device)
