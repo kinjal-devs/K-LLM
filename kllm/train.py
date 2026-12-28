@@ -3,7 +3,7 @@ import torch
 from .config import ModelConfig
 from .tokenizer import BPETokenizer
 from .model import TransformerLM
-from .data import read_text, split_text, batches
+from .data import read_text, split_text, batches, effective_seq_len
 from .checkpoint import save_checkpoint
 
 def train(args):
@@ -13,12 +13,15 @@ def train(args):
     train_text, val_text = split_text(text)
     tokenizer = BPETokenizer.train(train_text, args.vocab_size)
     train_ids, val_ids = tokenizer.encode(train_text), tokenizer.encode(val_text)
-    config = ModelConfig(tokenizer.vocab_size, args.dim, args.layers, args.heads, args.seq_len)
+    seq_len = effective_seq_len(train_ids, val_ids, args.seq_len)
+    if seq_len != args.seq_len:
+        print(f"Reducing context length from {args.seq_len} to {seq_len}: validation split is small.")
+    config = ModelConfig(tokenizer.vocab_size, args.dim, args.layers, args.heads, seq_len)
     model = TransformerLM(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
     for step in range(1, args.steps + 1):
         model.train()
-        x, y = batches(train_ids, args.batch_size, args.seq_len, device)
+        x, y = batches(train_ids, args.batch_size, seq_len, device)
         _, loss, _ = model(x, y)
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
@@ -27,7 +30,7 @@ def train(args):
         if step == 1 or step % args.log_every == 0 or step == args.steps:
             model.eval()
             with torch.no_grad():
-                vx, vy = batches(val_ids, 1, args.seq_len, device)
+                vx, vy = batches(val_ids, 1, seq_len, device)
                 _, val_loss, _ = model(vx, vy)
             print(f"step {step:4d} | train loss {loss.item():.3f} | val loss {val_loss.item():.3f}")
     save_checkpoint(model, tokenizer, args.out, args.steps)
