@@ -1,0 +1,7 @@
+A language model learns patterns in text by predicting what token comes next.
+A tiny model begins with random numbers called weights.
+During training, it reads examples, makes predictions, measures its error, and adjusts its weights.
+The tokenizer converts text into tokens. The model processes those tokens using attention and neural network layers.
+A transformer uses attention to combine information from earlier tokens.
+Training is a process of repeated experiments. A small dataset and a small model are useful for learning how the system works.
+K-LLM is an independent educational project. It starts small and improves one tested component at a time.
