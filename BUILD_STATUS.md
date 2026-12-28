@@ -14,7 +14,9 @@
 - [x] Small embedding initialization for stable early optimization
 - [x] Paragraph-boundary train/validation splitting when the corpus has multiple paragraphs
 - [x] Deterministic validation windows that cover every next-token target exactly once
-- [x] Input validation for batch size and context length
+- [x] Input validation for batch size, context length, and training configuration
+- [x] Early rejection of non-finite training loss
+- [x] Checkpoint save/load round-trip regression test
 - [x] Regression tests for the above data-pipeline behavior
 
 ## Verification status
