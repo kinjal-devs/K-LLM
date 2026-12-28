@@ -16,3 +16,14 @@ def test_cached_next_token_matches_full_prefix():
         cached,_,_=model(ids[:,4:],past_kv=cache,use_cache=True)
         full,_,_=model(ids)
     assert torch.allclose(cached[:,-1],full[:,-1],atol=1e-5)
+
+
+def test_token_embedding_uses_stable_initialization():
+    torch.manual_seed(7)
+    model = TransformerLM(
+        ModelConfig(vocab_size=270, dim=32, layers=1, heads=4, seq_len=16)
+    )
+    weights = model.token_embedding.weight.detach()
+    assert abs(weights.mean().item()) < 0.01
+    assert 0.01 < weights.std().item() < 0.03
+    assert model.lm_head.weight is model.token_embedding.weight
