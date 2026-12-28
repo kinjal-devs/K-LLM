@@ -33,6 +33,8 @@ def effective_seq_len(train_tokens, val_tokens, requested_seq_len):
     return min(requested_seq_len, len(train_tokens) - 2, len(val_tokens) - 2)
 
 def batches(tokens, batch_size, seq_len, device):
+    if batch_size < 1 or seq_len < 1:
+        raise ValueError("batch_size and seq_len must be at least 1.")
     data = torch.tensor(tokens, dtype=torch.long)
     if len(data) < seq_len + 2:
         raise ValueError("Not enough tokens; add more text or lower --seq-len.")
@@ -44,6 +46,8 @@ def batches(tokens, batch_size, seq_len, device):
 
 def evaluation_batches(tokens, batch_size, seq_len, device):
     """Yield deterministic, non-overlapping windows covering every next-token target."""
+    if batch_size < 1 or seq_len < 1:
+        raise ValueError("batch_size and seq_len must be at least 1.")
     data = torch.tensor(tokens, dtype=torch.long)
     if len(data) < 2:
         raise ValueError("Not enough tokens; add more text for evaluation.")
