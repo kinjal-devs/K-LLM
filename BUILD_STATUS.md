@@ -1,13 +1,33 @@
-# Build status — first public source drop
+# Build status — development branch
+
+## Implemented
 
 - [x] Byte-level BPE tokenizer
-- [x] Decoder-only Transformer with causal attention, RoPE and RMSNorm
+- [x] Decoder-only Transformer with causal attention, RoPE, RMSNorm and SwiGLU
 - [x] Random-initialization next-token training
 - [x] Checkpoint save/load
 - [x] Sampling and KV-cache inference
-- [x] Conversation fine-tuning and evaluation
+- [x] Conversation fine-tuning with assistant-only targets
+- [x] Held-out evaluation and perplexity reporting
 - [x] Educational DPO and verifier-based group-relative update examples
 - [x] Local browser chat demo
-- [x] 7 unit tests passed in the build environment
+- [x] Small embedding initialization for stable early optimization
+- [x] Paragraph-boundary train/validation splitting when the corpus has multiple paragraphs
+- [x] Deterministic validation windows that cover every next-token target exactly once
+- [x] Input validation for batch size and context length
+- [x] Regression tests for the above data-pipeline behavior
 
-This is a working educational foundation, not a trained general-purpose assistant. The smoke-test weights are not committed; run the quickstart to create a local checkpoint from random initialization. Training quality depends on corpus, model size, training time and compute.
+## Verification status
+
+The new data-pipeline behavior has been checked with focused local reproductions, including exhaustive target-coverage checks over multiple sequence and context lengths. This is not the same as running the repository's complete pytest suite.
+
+- [ ] Full pytest suite on the current branch
+- [ ] Complete CLI training run on `data/learning_corpus.txt`
+- [ ] Checkpoint save/load and generation from that exact run
+- [ ] Independent language-quality evaluation on held-out prompts
+
+## Model and data limitations
+
+The included `data/starter.txt` is a tiny smoke-test corpus. `data/learning_corpus.txt` is a small educational corpus about language models. Neither is sufficient to train a capable general-purpose assistant. No trained checkpoint is committed.
+
+A falling loss demonstrates optimization on the measured data; it does not establish useful language ability. K-LLM is an independent educational implementation trained from random initialization, not a production-ready assistant and not a new invention of the underlying Transformer research.
