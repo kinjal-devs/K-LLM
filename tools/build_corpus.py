@@ -23,13 +23,14 @@ USER_AGENT = "K-LLM-corpus-builder/1.0 (educational research)"
 
 
 def normalize_license(value: object) -> str:
-    return re.sub(r"\\s+", " ", str(value or "").strip().lower())
+    normalized = re.sub(r"\s+", " ", str(value or "").strip().lower())
+    return re.sub(r"\s+\d+(?:\.\d+)*$", "", normalized)
 
 
 def clean_text(value: object) -> str:
     text = str(value or "").replace("\x00", " ")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    lines = [re.sub(r"[\\t ]+", " ", line).strip() for line in text.split("\n")]
+    lines = [re.sub(r"[\t ]+", " ", line).strip() for line in text.split("\n")]
     text = "\n".join(line for line in lines if line)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
@@ -59,7 +60,7 @@ def download_dataset(destination: Path, timeout: int = 60) -> Path:
 
 def iter_records(archive: Path) -> Iterable[dict]:
     with gzip.open(archive, "rt", encoding="utf-8", errors="replace") as source:
-        for line_number, line in enumerate(source, 1):
+        for line in source:
             if not line.strip():
                 continue
             try:
@@ -100,16 +101,16 @@ def build_corpus(
             stats["license_rejected"] += 1
             continue
 
-        text = clean_text(record.get("text"))
-        tokens = words(text)
+        original_text = clean_text(record.get("text"))
+        tokens = words(original_text)
         if len(tokens) < min_document_words:
             stats["empty_or_short"] += 1
             continue
         if len(tokens) > max_document_words:
             tokens = tokens[:max_document_words]
-            text = " ".join(tokens)
 
-        fingerprint = re.sub(r"\\W+", " ", text.lower()).strip()
+        text = " ".join(tokens)
+        fingerprint = re.sub(r"\W+", " ", text.lower()).strip()
         if not fingerprint or fingerprint in seen:
             stats["duplicates"] += 1
             continue
@@ -121,22 +122,18 @@ def build_corpus(
         if len(tokens) > remaining:
             tokens = tokens[:remaining]
             text = " ".join(tokens)
-
         if len(tokens) < min_document_words:
             break
 
-        title = str(metadata.get("title") or "Untitled").strip()
-        author = str(metadata.get("author") or "").strip()
-        url = str(metadata.get("url") or record.get("id") or "").strip()
         selected.append(text)
         provenance.append({
-            "title": title,
-            "author": author,
+            "title": str(metadata.get("title") or "Untitled").strip(),
+            "author": str(metadata.get("author") or "").strip(),
             "license": license_name,
-            "source_url": url,
+            "source_url": str(metadata.get("url") or record.get("id") or "").strip(),
             "source": str(record.get("source") or "oercommons"),
             "words_included": len(tokens),
-            "truncated_to_target": len(tokens) < len(words(clean_text(record.get("text")))),
+            "truncated": len(tokens) < len(words(original_text)),
         })
         total_words += len(tokens)
         stats["selected"] += 1
@@ -146,7 +143,6 @@ def build_corpus(
     if not selected:
         raise ValueError("No eligible documents found. Check the archive and its licence metadata.")
 
-    # Write atomically so an interrupted run cannot leave a partial final corpus.
     temporary_output = output.with_suffix(output.suffix + ".part")
     temporary_manifest = manifest.with_suffix(manifest.suffix + ".part")
     try:
