@@ -34,6 +34,21 @@ For a longer, CPU-only experiment on the included language-model learning corpus
 
 This is a reproducible learning experiment, not a recipe for a capable assistant. The included corpus is small and focused on explaining language models; expect limited, repetitive or incoherent generation.
 
+## Isolated v2 corpus training (Termux / CPU)
+
+Keep the original `checkpoints/phone-1000-v1` directory unchanged. Train the v2 tokenizer first; the tokenizer is saved in the same isolated directory that will later hold the matching model checkpoint.
+
+```bash
+mkdir -p checkpoints/v2-163k
+python -m kllm.train_tokenizer --input data/learning_corpus_v2.txt --out checkpoints/v2-163k/ --vocab-size 512
+python -m kllm.train --data data/learning_corpus_v2.txt --tokenizer checkpoints/v2-163k/ --out checkpoints/v2-163k/ --steps 1000 --batch-size 4 --seq-len 64 --dim 64 --layers 2 --heads 4 --log-every 50 --cpu
+python -m kllm.sample --model checkpoints/v2-163k --prompt "A language model learns" --tokens 100 --temperature 0.0
+python -m kllm.sample --model checkpoints/v2-163k --prompt "A language model learns" --tokens 100 --temperature 0.3
+python -m kllm.sample --model checkpoints/v2-163k --prompt "A language model learns" --tokens 100 --temperature 0.8
+```
+
+The tokenizer command writes `tokenizer.json` and `tokenizer_metadata.json`. The training command loads that exact tokenizer, initializes a new model from random weights, and writes `config.json` and `model.pt` alongside it. It prints the final train/validation losses and completed step count. The lower-memory training settings above are a practical starting point for a phone CPU; training may take a long time. This is still a small educational model, not a capable general-purpose assistant.
+
 ## Pipeline
 
 1. `kllm/tokenizer.py` — byte-level BPE tokenizer.
