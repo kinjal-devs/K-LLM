@@ -1,7 +1,9 @@
-"""Small byte-level BPE tokenizer; intentionally written for readability."""
+"""Small byte-level BPE tokenizer with heap-based encoding."""
 from collections import Counter
+import heapq
 import json
 from pathlib import Path
+
 
 class BPETokenizer:
     PAD, BOS, EOS = 0, 1, 2
@@ -43,16 +45,56 @@ class BPETokenizer:
         return cls(merges)
 
     def encode(self, text: str, add_bos=False, add_eos=False):
+        """Encode with a min-heap, preserving the original BPE merge order."""
         ids = list(text.encode("utf-8"))
-        while len(ids) > 1:
-            candidates = [(self.ranks[(a, b)], i) for i, (a, b) in enumerate(zip(ids, ids[1:])) if (a, b) in self.ranks]
-            if not candidates:
-                break
-            _, index = min(candidates)
-            pair = (ids[index], ids[index + 1])
-            merged_id = 256 + self.ranks[pair]
-            ids[index:index + 2] = [merged_id]
-        ids = [self.BYTE_OFFSET + token for token in ids]
+        size = len(ids)
+        if size:
+            previous = [i - 1 for i in range(size)]
+            following = [i + 1 if i + 1 < size else -1 for i in range(size)]
+            active = [True] * size
+            heap = []
+
+            def push_pair(left):
+                right = following[left]
+                if right != -1:
+                    pair = (ids[left], ids[right])
+                    rank = self.ranks.get(pair)
+                    if rank is not None:
+                        heapq.heappush(heap, (rank, left, right))
+
+            for i in range(size - 1):
+                push_pair(i)
+
+            while heap:
+                rank, left, right = heapq.heappop(heap)
+                if not active[left] or not active[right] or following[left] != right:
+                    continue
+                pair = (ids[left], ids[right])
+                if self.ranks.get(pair) != rank:
+                    continue
+
+                ids[left] = 256 + rank
+                active[right] = False
+                after = following[right]
+                following[left] = after
+                if after != -1:
+                    previous[after] = left
+
+                before = previous[left]
+                if before != -1:
+                    push_pair(before)
+                push_pair(left)
+
+            encoded = []
+            index = 0
+            while index != -1:
+                if active[index]:
+                    encoded.append(self.BYTE_OFFSET + ids[index])
+                index = following[index]
+            ids = encoded
+        else:
+            ids = []
+
         if add_bos:
             ids.insert(0, self.BOS)
         if add_eos:
@@ -62,7 +104,9 @@ class BPETokenizer:
     def decode(self, ids):
         pieces = {self.BYTE_OFFSET + i: bytes([i]) for i in range(256)}
         for rank, (left, right) in enumerate(self.merges):
-            pieces[self.BYTE_OFFSET + 256 + rank] = pieces[self.BYTE_OFFSET + left] + pieces[self.BYTE_OFFSET + right]
+            pieces[self.BYTE_OFFSET + 256 + rank] = (
+                pieces[self.BYTE_OFFSET + left] + pieces[self.BYTE_OFFSET + right]
+            )
         raw = b"".join(pieces[token] for token in ids if token in pieces)
         return raw.decode("utf-8", errors="replace")
 
