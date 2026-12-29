@@ -31,7 +31,7 @@ def clean_text(value: object) -> str:
     text = str(value or "").replace("\x00", " ")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     lines = [re.sub(r"[\t ]+", " ", line).strip() for line in text.split("\n")]
-    text = "\n".join(line for line in lines if line)
+    text = "\n".join(lines)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
